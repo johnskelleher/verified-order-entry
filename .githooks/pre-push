@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Clean-worktree local qualification gate.
+# Enable once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR \
+  GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE
+
+REPO="$(git rev-parse --show-toplevel)"
+PY="$REPO/.venv/bin/python"
+ZERO="0000000000000000000000000000000000000000"
+
+fail() { printf '\n[pre-push] BLOCKED: %s\n' "$1" >&2; exit 1; }
+
+shas=()
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue
+  if [ -n "$(git for-each-ref --contains "$local_sha" refs/remotes)" ]; then
+    continue
+  fi
+  case " ${shas[*]-} " in *" $local_sha "*) ;; *) shas+=("$local_sha") ;; esac
+done
+
+[ ${#shas[@]} -eq 0 ] && { echo "[pre-push] nothing new to qualify."; exit 0; }
+[ -x "$PY" ] || fail "no .venv found; create one with Python 3.11+ and pip install -e '.[dev]'"
+command -v node >/dev/null || fail "node is required on PATH for JS syntax checks"
+
+for sha in "${shas[@]}"; do
+  short="$(git rev-parse --short "$sha")"
+  tree="$(mktemp -d "${TMPDIR:-/tmp}/voa-prepush-XXXXXX")"
+  trap 'git -C "$REPO" worktree remove --force "$tree" >/dev/null 2>&1 || true; rm -rf "$tree"' EXIT
+  git -C "$REPO" worktree add --detach --quiet "$tree" "$sha"
+  echo "[pre-push] qualifying $short in a clean worktree..."
+  (
+    cd "$tree" &&
+    PYTHONPATH="$tree/src" "$PY" scripts/clean_tree_smoke.py &&
+    "$REPO/.venv/bin/ruff" check --no-cache . &&
+    "$REPO/.venv/bin/mypy" --cache-dir=/dev/null &&
+    node --input-type=commonjs --check < src/verifiable_order_agent/web/static/app.js &&
+    PYTHONPATH="$tree/src" "$PY" -m pytest -q
+  ) || fail "$short failed qualification"
+  git -C "$REPO" worktree remove --force "$tree"
+  trap - EXIT
+done
+
+echo "[pre-push] qualified: ${shas[*]}"

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verifiable Order Agent — Operator Console</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Verifiable Order Agent</h1>
+      <p class="subtitle">{% if live %}Live providers enabled{% else %}Offline demo{% endif %} &middot; Synthetic orders &middot; Simulated ERP</p>
+    </div>
+    <div class="badges">
+      <span id="env-badge" class="badge badge-sandbox">SANDBOX</span>
+      <span id="lease-badge" class="badge badge-ok">LEASE: IDLE</span>
+      <span id="watchdog-badge" class="badge badge-ok">WATCHDOG: OK</span>
+      <button id="pause-btn" class="btn btn-danger-outline" type="button">Pause Everything</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left column: Model Selector, Security & Fault Playground -->
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Model Selector</h2>
+        <label class="field">
+          <span>Provider</span>
+          <select id="provider-select"></select>
+        </label>
+        <label class="field">
+          <span>Model</span>
+          <select id="model-select"></select>
+        </label>
+        <div class="row">
+          <button id="apply-model-btn" class="btn btn-primary" type="button">Use Selected Model</button>
+          <span id="key-status" class="hint"></span>
+        </div>
+
+        {% if live %}
+        <details class="key-box">
+          <summary>Configure Provider API Key (Memory only)</summary>
+          <input id="api-key-input" type="password" placeholder="Paste API key (never echoed back)" />
+          <div class="row">
+            <button id="save-key-btn" class="btn btn-secondary" type="button">Save Key</button>
+            <button id="clear-key-btn" class="btn btn-ghost" type="button">Remove Key</button>
+          </div>
+        </details>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>Fault-Injection Playground</h2>
+        <p class="hint">Trigger real production failure modes to watch fail-closed gates respond.</p>
+        <label class="toggle">
+          <input id="fault-crash" type="checkbox" />
+          <span>Simulate mid-write crash (sticky <code>unknown</code> lease)</span>
+        </label>
+        <label class="toggle">
+          <input id="fault-mismatch" type="checkbox" />
+          <span>Simulate silent ERP corruption (read-back hold)</span>
+        </label>
+        <div id="reconcile-panel" class="reconcile-box hidden">
+          <strong>Execution Lease Locked (<code>unknown</code>)</strong>
+          <p class="hint">Prior write outcome is uncertain. Inspect ERP ledger and reconcile explicitly:</p>
+          <div class="row">
+            <button id="reconcile-present-btn" class="btn btn-secondary" type="button">Verified Present</button>
+            <button id="reconcile-absent-btn" class="btn btn-ghost" type="button">Verified Absent</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Synthetic benchmark</h2>
+        <p class="hint">Run the 6-case synthetic corpus (incl. Qty-vs-Pack CSV &amp; prompt injection) on the active model.</p>
+        <button id="run-eval-btn" class="btn btn-secondary" type="button">Run Eval Suite</button>
+        <div id="eval-output" class="mono-box hidden"></div>
+      </section>
+    </aside>
+
+    <!-- Center/Right column: Synthetic Inbox & Deterministic Pipeline Console -->
+    <section class="workspace">
+      <div class="card">
+        <h2>Synthetic Order Inbox (DEMO SUPPLIER 00)</h2>
+        <div id="inbox-list" class="inbox-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="console-header">
+          <h2 id="console-title">Pipeline Verification Console</h2>
+          <div class="row">
+            <button id="propose-btn" class="btn btn-primary" type="button" disabled>1. Propose &amp; Validate (AI)</button>
+            <button id="execute-btn" class="btn btn-success" type="button" disabled>2. Confirm &amp; Execute (Deterministic)</button>
+          </div>
+        </div>
+        <div id="banner" class="banner hidden"></div>
+        <div class="split-panels">
+          <div>
+            <h3>AI Proposal &amp; Tool Evidence</h3>
+            <pre id="proposal-json" class="code-view">Select an order from the inbox and click "Propose &amp; Validate".</pre>
+          </div>
+          <div>
+            <h3>Deterministic Validation &amp; ERP Read-Back</h3>
+            <pre id="execution-json" class="code-view">Validation violations, preflight, commit journal, and read-back appear here.</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Simulated ERP Order Ledger</h2>
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th>ERP Order</th>
+              <th>Env</th>
+              <th>Customer</th>
+              <th>PO Ref</th>
+              <th>Lines</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="erp-ledger-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

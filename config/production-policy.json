@@ -1,0 +1,7 @@
+{
+  "schema": "verifiable-order-agent-policy/1",
+  "company_name": "DEMO SUPPLIER 00",
+  "live_writes_approved": false,
+  "allowed_ready_intents": ["standard_order"],
+  "notes": "Fail-closed default policy: live writes remain disabled until approved in a signed release and activated by the operator."
+}

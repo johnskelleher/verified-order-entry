@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Clean-tree smoke check
+        run: python scripts/clean_tree_smoke.py
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Type-check (mypy)
+        run: mypy
+      - name: Frontend JS syntax check
+        run: node --input-type=commonjs --check < src/verifiable_order_agent/web/static/app.js
+      - name: Unit & fault-injection test suite
+        run: pytest -q
+      - name: Offline cross-provider eval smoke (mock provider)
+        run: python -m verifiable_order_agent.evals.cli --providers mock --strict
+
+  console-demo:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install console and browser test dependencies
+        run: |
+          python -m pip install -e . playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Verify the installed offline demo
+        run: |
+          python -m verifiable_order_agent.demo
+          python -m verifiable_order_agent.evals.cli --extended --strict
+      - name: Record two offline order journeys
+        env:
+          ORDER_AGENT_PROVIDER: mock
+          ORDER_AGENT_MODEL: mock-deterministic-v1
+        run: |
+          python - <<'PY'
+          import tempfile
+          from pathlib import Path
+          from threading import Thread
+
+          from playwright.sync_api import expect, sync_playwright
+          from werkzeug.serving import make_server
+          from verifiable_order_agent.web.app import create_app
+
+          output = Path("demo")
+          output.mkdir()
+          size = {"width": 1440, "height": 960}
+          with sync_playwright() as engine:
+              browser = engine.chromium.launch()
+              for scenario in ("verified", "unknown"):
+                  with tempfile.TemporaryDirectory() as tmp:
+                      server = make_server("127.0.0.1", 0, create_app(data_dir=Path(tmp)))
+                      worker = Thread(target=server.serve_forever, daemon=True)
+                      worker.start()
+                      context = browser.new_context(
+                          viewport=size, record_video_dir=tmp, record_video_size=size
+                      )
+                      try:
+                          page = context.new_page()
+                          page.set_default_timeout(10000)
+                          page.goto(f"http://127.0.0.1:{server.server_port}/")
+                          order = page.locator(".inbox-item").filter(has_text="Clean multi-line")
+                          order.wait_for()
+                          expect(page.locator("#provider-select")).to_have_value("mock")
+                          if scenario == "unknown":
+                              with page.expect_response("**/api/faults") as update:
+                                  page.locator("#fault-crash").check()
+                              assert update.value.ok
+                          order.click()
+                          page.locator("#propose-btn").click()
+                          expect(page.locator("#execute-btn")).to_be_enabled()
+                          page.locator("#execution-json").scroll_into_view_if_needed()
+                          page.wait_for_timeout(1500)  # Reading time for the recording
+                          page.locator("#execute-btn").click()
+                          if scenario == "unknown":
+                              expect(page.locator("#lease-badge")).to_have_text("LEASE: UNKNOWN")
+                              expect(page.locator("#reconcile-panel")).to_be_visible()
+                              page.locator("#reconcile-panel").scroll_into_view_if_needed()
+                          else:
+                              expect(page.locator("#banner")).to_contain_text("read-back VERIFIED")
+                              page.locator("#banner").scroll_into_view_if_needed()
+                          page.screenshot(path=output / f"{scenario}.png", full_page=True)
+                          page.wait_for_timeout(2500)  # Hold the final frame
+                          video = page.video
+                      finally:
+                          context.close()
+                          server.shutdown()
+                          server.server_close()
+                          worker.join()
+                      video.save_as(output / f"{scenario}.webm")
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: operator-console-demo
+          path: |
+            demo/verified.png
+            demo/verified.webm
+            demo/unknown.png
+            demo/unknown.webm
+          if-no-files-found: error
+          retention-days: 14
+
