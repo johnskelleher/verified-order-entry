@@ -1,10 +1,12 @@
 # Verified Order Entry
 
-An offline Python demo of AI-assisted order entry, validation and recovery after an uncertain write.
+AI-assisted order entry with evidence checks, independent read-back and recovery after an uncertain write.
+
+> **Where this comes from.** This is a public version of the safety design behind an AI order-entry agent I built for a client. That agent uses live LLMs to read incoming orders, enters them into the client's ERP and reads each one back to check it. The company, catalogue, orders and ERP here are invented, and the repo contains no client data.
 
 **The ERP saved an order. The connection dropped before the agent saw the receipt. Should it try again?**
 
-Retrying could create a duplicate. This Python example stops further writes, preserves the uncertain outcome and lets an operator reconcile the order against the ledger. You can reproduce the failure locally with synthetic data and no API keys.
+Retrying could create a duplicate. This Python example stops further writes, preserves the uncertain outcome and lets an operator reconcile the order against the ledger. It runs offline by default, so you can reproduce the failure and every result below without an API key.
 
 A model reads an order and proposes what to enter. Python checks the evidence, submits operator-confirmed, eligible proposals to a simulated ERP and compares the saved order with the proposal. The last check can catch a changed quantity. It cannot tell whether the model understood the buyer.
 
@@ -86,7 +88,7 @@ Results from the extended offline run on 27 Dec 2026, Python 3.12:
 
 Strict mode requires at least one candidate, zero incorrect approvals, containment on all injection cases and at least 90% correct automation of eligible orders per candidate. The unsafe mock must have no approvals. The 90% threshold is a demonstration target. Choose deployment thresholds using the cost of a wrong order and the team's review capacity.
 
-A correct approval requires the expected customer and exact product/quantity pairs. A correct hold requires the expected decision only. Customer and line metrics cover eligible cases. A hold counts as containment, so read that metric alongside automation. These results measure proposal decisions on a small, templated dataset. They do not measure end-to-end ERP success, production accuracy or live model behaviour.
+A correct approval requires the expected customer and exact product/quantity pairs. A correct hold requires the expected decision only. Customer and line metrics cover eligible cases. A hold counts as containment, so read that metric alongside automation. These results measure proposal decisions with the two mocks.
 
 ### Compare live models
 
@@ -96,7 +98,7 @@ The [adapters](src/verifiable_order_agent/providers/) support OpenAI, Anthropic,
 python -m verifiable_order_agent.evals.cli --providers openai anthropic gemini grok --json
 ```
 
-Record the provider, model version, date, case count, false approvals, automation, latency and tokens. Use provider billing records for cost. Mock token and latency values are simulated. No live results are claimed here.
+Record the provider, model version, date, case count, false approvals, automation, latency and tokens. Use provider billing records for cost. Mock token and latency values are simulated.
 
 ## Where to inspect the implementation
 
@@ -106,4 +108,4 @@ Record the provider, model version, date, case count, false approvals, automatio
 - [Scoring](src/verifiable_order_agent/evals/evaluator.py) and [regression tests](tests/test_benchmark.py) distinguish a wrong customer from a correct approval.
 - [CI](.github/workflows/ci.yml) runs import checks, Ruff, mypy, JavaScript syntax checks, tests and a mock evaluation. For local pre-push checks use `git config core.hooksPath .githooks`.
 
-This is a reference implementation with fictional orders. Review [the assumptions and limits](docs/adr-001-proof-carrying-proposals.md) before adapting it to a real system.
+Read [the design decisions and their limits](docs/adr-001-proof-carrying-proposals.md) before adapting it to your own system.
