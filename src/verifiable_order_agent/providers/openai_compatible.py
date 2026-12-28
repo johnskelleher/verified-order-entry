@@ -1,4 +1,4 @@
-"""Direct httpx adapter for OpenAI-compatible Chat Completions APIs (OpenAI & xAI Grok)."""
+"""Direct httpx adapter for OpenAI-compatible Chat Completions APIs (OpenAI & SpaceXSI Grok)."""
 from __future__ import annotations
 
 import json
@@ -19,7 +19,7 @@ from verifiable_order_agent.providers.base import (
 
 
 class OpenAICompatibleProvider:
-    """Implements ``ModelProvider`` for OpenAI and xAI Grok via raw ``httpx``."""
+    """Implements ``ModelProvider`` for OpenAI and SpaceXSI Grok via raw ``httpx``."""
 
     def __init__(
         self,

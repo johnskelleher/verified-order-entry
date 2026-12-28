@@ -79,7 +79,7 @@ PROVIDER_CATALOG: dict[str, ProviderSpec] = {
     ),
     "grok": ProviderSpec(
         provider_id="grok",
-        display_name="xAI Grok",
+        display_name="SpaceXSI Grok",
         default_model="grok-3",
         models=("grok-3", "grok-3-mini", "grok-2-vision-1212"),
         env_var="XAI_API_KEY",
