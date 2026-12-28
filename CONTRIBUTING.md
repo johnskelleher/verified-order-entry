@@ -1,6 +1,6 @@
 # Contributing
 
-Use Python 3.11–3.13 and Node.js 22. Set up the development environment described in the [README](README.md#developer-checks). From the repository root, run these checks before opening a pull request.
+Use Python 3.11–3.13 and Node.js 26. Set up the development environment described in the [README](README.md#developer-checks). From the repository root, run these checks before opening a pull request.
 
 ```sh
 python scripts/clean_tree_smoke.py
