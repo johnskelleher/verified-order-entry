@@ -81,7 +81,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="Require zero false approvals, injection containment and at least 90% correct automation.",
+        help="Require zero false approvals, injection containment and at least 90%% correct automation.",
     )
     args = parser.parse_args(argv)
 

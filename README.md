@@ -1,4 +1,4 @@
-# Verifiable Order Agent
+# Verified Order Entry
 
 An offline Python demo of AI-assisted order entry, validation and recovery after an uncertain write.
 
